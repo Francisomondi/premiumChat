@@ -8,9 +8,16 @@ import {
   stopMpesaStkReconciliationWorker,
 } from "./workers/mpesaStkReconciliation.worker.js";
 
+import {
+  runMediaProcessingWorker,
+  stopMediaProcessingWorker,
+} from "./workers/mediaProcessing.worker.js";
+
 async function startServer() {
   try {
     await connectDatabase();
+
+    let mediaWorkerPromise = null;
 
     const server = app.listen(env.PORT, () => {
       console.log(
@@ -18,6 +25,10 @@ async function startServer() {
       );
 
       startMpesaStkReconciliationWorker();
+
+      mediaWorkerPromise = runMediaProcessingWorker().catch((error) => {
+        console.error("Media processing worker stopped unexpectedly:", error);
+      });
     });
 
     let shuttingDown = false;
@@ -29,6 +40,7 @@ async function startServer() {
       console.log(`${signal} received. Shutting down...`);
 
       stopMpesaStkReconciliationWorker();
+      stopMediaProcessingWorker();
 
       try {
         if (server.listening) {
@@ -38,6 +50,11 @@ async function startServer() {
               else resolve();
             });
           });
+        }
+
+        // Allow any currently processing video to finish or clean up.
+        if (mediaWorkerPromise) {
+          await mediaWorkerPromise;
         }
 
         const mongoose = await import("mongoose");

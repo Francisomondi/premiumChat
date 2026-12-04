@@ -6,6 +6,7 @@ import {
   requestVideoUpload,
   completeVideoUploadRequest,
   getMyMedia,
+  updateCreatorMediaAccessRequest,
   publishCreatorMediaRequest,
   unpublishCreatorMediaRequest,
 } from "../controllers/media.controller.js";
@@ -27,6 +28,17 @@ const uploadLimiter = rateLimit({
   },
 });
 
+const accessSettingsLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 60,
+  standardHeaders: "draft-8",
+  legacyHeaders: false,
+  message: {
+    success: false,
+    message: "Too many access-setting updates. Please try again later.",
+  },
+});
+
 router.use(requireAuth, requireRole("CREATOR"));
 
 router.get("/mine", getMyMedia);
@@ -42,6 +54,13 @@ router.post(
   "/:mediaId/complete",
   requireTrustedOrigin,
   completeVideoUploadRequest,
+);
+
+router.patch(
+  "/:mediaId/access",
+  requireTrustedOrigin,
+  accessSettingsLimiter,
+  updateCreatorMediaAccessRequest,
 );
 
 router.patch(

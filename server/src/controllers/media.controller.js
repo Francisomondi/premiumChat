@@ -1,12 +1,14 @@
 
 import {
   createVideoUploadSchema,
+  updateVideoAccessSchema,
 } from "../validators/media.validator.js";
 
 import {
   createVideoUpload,
   completeVideoUpload,
   getCreatorMedia,
+  updateCreatorMediaAccess,
   publishCreatorMedia,
   unpublishCreatorMedia,
 } from "../services/media.service.js";
@@ -78,6 +80,36 @@ export async function getMyMedia(req, res, next) {
       success: true,
       media,
       count: media.length,
+    });
+  } catch (error) {
+    return next(error);
+  }
+}
+
+export async function updateCreatorMediaAccessRequest(
+  req,
+  res,
+  next,
+) {
+  try {
+    const validation = updateVideoAccessSchema.safeParse(
+      req.body,
+    );
+
+    if (!validation.success) {
+      return sendValidationError(res, validation.error);
+    }
+
+    const media = await updateCreatorMediaAccess({
+      userId: req.user._id,
+      mediaId: req.params.mediaId,
+      ...validation.data,
+    });
+
+    return res.status(200).json({
+      success: true,
+      message: "Video access settings saved successfully.",
+      media,
     });
   } catch (error) {
     return next(error);

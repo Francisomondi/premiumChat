@@ -8,6 +8,7 @@ import {
   getCreatorMedia,
   publishCreatorMedia,
   unpublishCreatorMedia,
+  updateCreatorMediaAccess,
 } from "../../../api/services/mediaService";
 
 const MAX_VIDEO_SIZE = 200 * 1024 * 1024;
@@ -137,6 +138,217 @@ function UploadStep({ number, label, active, complete }) {
       >
         {label}
       </span>
+    </div>
+  );
+}
+
+function VideoAccessSettings({ media, onSave }) {
+  const [accessPolicy, setAccessPolicy] = useState(
+    media.accessPolicy || "FREE",
+  );
+
+  const [priceKes, setPriceKes] = useState(
+    media.priceKes > 0 ? String(media.priceKes) : "",
+  );
+
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  const [success, setSuccess] = useState("");
+
+  const isPurchaseOnly = accessPolicy === "PURCHASE_ONLY";
+  const numericPrice = Number(priceKes);
+
+  const validPrice =
+    !isPurchaseOnly ||
+    (priceKes.trim() !== "" &&
+      Number.isSafeInteger(numericPrice) &&
+      numericPrice > 0);
+
+  const savedPolicy = media.accessPolicy || "FREE";
+  const savedPrice = media.priceKes || 0;
+
+  const currentPrice = isPurchaseOnly ? numericPrice : 0;
+
+  const hasChanges =
+    accessPolicy !== savedPolicy || currentPrice !== savedPrice;
+
+  const options = [
+    {
+      value: "FREE",
+      title: "Free",
+      description: "Anyone can watch when you publish this video.",
+    },
+    {
+      value: "SUBSCRIBERS_ONLY",
+      title: "Subscribers only",
+      description: "Only fans with an active subscription can watch.",
+    },
+    {
+      value: "PURCHASE_ONLY",
+      title: "Pay per video",
+      description: "Fans pay once to unlock this video.",
+    },
+  ];
+
+  async function handleSave() {
+    if (!validPrice || !hasChanges || saving) return;
+
+    setSaving(true);
+    setError("");
+    setSuccess("");
+
+    try {
+      const updatedMedia = await onSave(media, {
+        accessPolicy,
+        priceKes: isPurchaseOnly ? numericPrice : 0,
+      });
+
+      setAccessPolicy(updatedMedia.accessPolicy);
+      setPriceKes(
+        updatedMedia.priceKes > 0
+          ? String(updatedMedia.priceKes)
+          : "",
+      );
+
+      setSuccess("Your video access settings have been saved.");
+    } catch (err) {
+      setError(
+        err.response?.data?.message ||
+          err.message ||
+          "Could not save your access settings. Please try again.",
+      );
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <div className="mt-5 rounded-2xl border border-slate-200 bg-slate-50 p-4">
+      <div className="mb-4">
+        <h4 className="text-sm font-bold text-slate-900">
+          Access & pricing
+        </h4>
+
+        <p className="mt-1 text-xs leading-5 text-slate-500">
+          Choose how fans can access this video.
+        </p>
+      </div>
+
+      <div className="grid gap-2">
+        {options.map((option) => {
+          const selected = accessPolicy === option.value;
+
+          return (
+            <button
+              key={option.value}
+              type="button"
+              onClick={() => {
+                setAccessPolicy(option.value);
+                setError("");
+                setSuccess("");
+              }}
+              aria-pressed={selected}
+              className={`rounded-xl border p-3 text-left transition ${
+                selected
+                  ? "border-slate-900 bg-white ring-1 ring-slate-900"
+                  : "border-slate-200 bg-white hover:border-slate-400"
+              }`}
+            >
+              <div className="flex items-start gap-3">
+                <span
+                  className={`mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full border ${
+                    selected
+                      ? "border-slate-900"
+                      : "border-slate-300"
+                  }`}
+                >
+                  {selected && (
+                    <span className="h-2 w-2 rounded-full bg-slate-900" />
+                  )}
+                </span>
+
+                <span className="min-w-0">
+                  <span className="block text-sm font-semibold text-slate-900">
+                    {option.title}
+                  </span>
+
+                  <span className="mt-1 block text-xs leading-5 text-slate-500">
+                    {option.description}
+                  </span>
+                </span>
+              </div>
+            </button>
+          );
+        })}
+      </div>
+
+      {isPurchaseOnly && (
+        <div className="mt-4">
+          <label
+            htmlFor={`video-price-${media.id}`}
+            className="mb-2 block text-sm font-semibold text-slate-800"
+          >
+            Video price (KES)
+          </label>
+
+          <div className="flex items-center overflow-hidden rounded-xl border border-slate-300 bg-white focus-within:border-slate-900">
+            <span className="border-r border-slate-200 px-3 py-3 text-sm font-semibold text-slate-500">
+              KES
+            </span>
+
+            <input
+              id={`video-price-${media.id}`}
+              type="number"
+              min="1"
+              step="1"
+              inputMode="numeric"
+              value={priceKes}
+              onChange={(event) => {
+                setPriceKes(event.target.value);
+                setError("");
+                setSuccess("");
+              }}
+              placeholder="e.g. 200"
+              className="w-full min-w-0 border-0 bg-transparent px-3 py-3 text-sm text-slate-900 outline-none focus:ring-0"
+            />
+          </div>
+
+          <p className="mt-2 text-xs text-slate-500">
+            Fans pay this amount once to unlock the video.
+          </p>
+
+          {!validPrice && (
+            <p className="mt-2 text-xs font-medium text-red-600">
+              Enter a whole-number price greater than zero.
+            </p>
+          )}
+        </div>
+      )}
+
+      {error && (
+        <p className="mt-3 rounded-lg bg-red-50 p-3 text-sm text-red-700">
+          {error}
+        </p>
+      )}
+
+      {success && (
+        <p className="mt-3 rounded-lg bg-emerald-50 p-3 text-sm text-emerald-700">
+          {success}
+        </p>
+      )}
+
+      <button
+        type="button"
+        onClick={handleSave}
+        disabled={saving || !hasChanges || !validPrice}
+        className="mt-4 w-full rounded-xl bg-slate-900 px-4 py-3 text-sm font-semibold text-white transition hover:bg-slate-700 disabled:cursor-not-allowed disabled:opacity-40"
+      >
+        {saving
+          ? "Saving settings..."
+          : hasChanges
+            ? "Save access settings"
+            : "Settings saved"}
+      </button>
     </div>
   );
 }

@@ -4,6 +4,7 @@ import { randomUUID } from "node:crypto";
 import CreatorProfile from "../models/CreatorProfile.model.js";
 import Media, {
   MEDIA_STATUSES,
+  MEDIA_ACCESS_POLICIES,
 } from "../models/Media.model.js";
 
 import {
@@ -271,6 +272,58 @@ export async function getCreatorMedia({ userId }) {
     .limit(100);
 
   return media.map(formatMedia);
+}
+
+export async function updateCreatorMediaAccess({
+  userId,
+  mediaId,
+  accessPolicy,
+  priceKes,
+}) {
+  const allowedPolicies = Object.values(MEDIA_ACCESS_POLICIES);
+
+  if (!allowedPolicies.includes(accessPolicy)) {
+    throw createError("Please select a valid video access option.");
+  }
+
+  let normalizedPrice = 0;
+
+  if (accessPolicy === MEDIA_ACCESS_POLICIES.PURCHASE_ONLY) {
+    if (
+      !Number.isSafeInteger(priceKes) ||
+      priceKes <= 0
+    ) {
+      throw createError(
+        "Enter a valid whole-number price in KES greater than zero.",
+      );
+    }
+
+    normalizedPrice = priceKes;
+  }
+
+  const media = await Media.findOneAndUpdate(
+    {
+      _id: mediaId,
+      creatorId: userId,
+      mediaType: "VIDEO",
+    },
+    {
+      $set: {
+        accessPolicy,
+        priceKes: normalizedPrice,
+      },
+    },
+    {
+      new: true,
+      runValidators: true,
+    },
+  );
+
+  if (!media) {
+    throw createError("Video was not found in your library.", 404);
+  }
+
+  return formatMedia(media);
 }
 
 export async function publishCreatorMedia({

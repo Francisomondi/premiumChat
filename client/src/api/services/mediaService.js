@@ -47,14 +47,11 @@ export async function uploadVideoToStorage({
     xhr.addEventListener("load", () => {
       if (xhr.status >= 200 && xhr.status < 300) {
         resolve();
-        return;
+      } else {
+        reject(
+          new Error(`R2 upload failed with HTTP ${xhr.status}.`),
+        );
       }
-
-      reject(
-        new Error(
-          `R2 upload failed with HTTP ${xhr.status}.`,
-        ),
-      );
     });
 
     xhr.addEventListener("error", () => {
@@ -81,10 +78,9 @@ export async function completeVideoUpload(mediaId) {
   return response.data;
 }
 
-
 export async function publishCreatorMedia(mediaId) {
   const { data } = await axiosInstance.patch(
-    `/media/${mediaId}/publish`,
+    `/media/${encodeURIComponent(mediaId)}/publish`,
   );
 
   return data;
@@ -92,7 +88,19 @@ export async function publishCreatorMedia(mediaId) {
 
 export async function unpublishCreatorMedia(mediaId) {
   const { data } = await axiosInstance.patch(
-    `/media/${mediaId}/unpublish`,
+    `/media/${encodeURIComponent(mediaId)}/unpublish`,
+  );
+
+  return data;
+}
+
+export async function updateCreatorMediaAccess(
+  mediaId,
+  payload,
+) {
+  const { data } = await axiosInstance.patch(
+    `/media/${encodeURIComponent(mediaId)}/access`,
+    payload,
   );
 
   return data;
