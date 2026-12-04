@@ -1,8 +1,11 @@
-
 import { useCallback, useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 
 import { getPublicCreatorProfile } from "../../../api/services/creatorService";
+import {
+  createMediaPurchaseReservation,
+  initiateMediaPurchaseMpesaPayment,
+} from "../../../api/services/mediaPurchaseService";
 import {
   createSubscriptionReservation,
   initiateSubscriptionMpesaPayment,
@@ -86,9 +89,10 @@ function getPaymentStatusPresentation(status, accessGranted) {
   };
 }
 
-function VideoCard({ video, onPlay, onSubscribe }) {
+function VideoCard({ video, onPlay, onSubscribe, onPurchase }) {
   const isFree = video.accessPolicy === "FREE";
   const isSubscribersOnly = video.accessPolicy === "SUBSCRIBERS_ONLY";
+  const isPurchaseOnly = video.accessPolicy === "PURCHASE_ONLY";
 
   return (
     <article className="group overflow-hidden rounded-xl border border-white/[0.08] bg-[#19151e] transition duration-300 hover:-translate-y-1 hover:border-[#c0445c]/50 hover:shadow-xl hover:shadow-black/20">
@@ -157,6 +161,17 @@ function VideoCard({ video, onPlay, onSubscribe }) {
                 className="mt-2 text-[11px] font-bold text-[#e0778c] transition hover:text-white"
               >
                 Unlock with subscription →
+              </button>
+            )}
+
+            {isPurchaseOnly && (
+              <button
+                type="button"
+                onClick={() => onPurchase(video)}
+                className="mt-2 flex w-full items-center justify-center gap-2 rounded-lg bg-gradient-to-r from-[#c0445c] to-[#9e3049] px-3 py-2.5 text-xs font-bold text-white transition hover:brightness-110"
+              >
+                Buy video · KES {formatKes(video.priceKes)}
+                <span>→</span>
               </button>
             )}
           </div>
@@ -375,6 +390,176 @@ function SubscriptionDialog({
   );
 }
 
+function MediaPurchaseDialog({
+  video,
+  loading,
+  error,
+  paymentMessage,
+  paymentId,
+  paymentStatus,
+  phoneNumber,
+  onPhoneNumberChange,
+  onSubmit,
+  onClose,
+  onWatch,
+}) {
+  const status = paymentStatus?.payment?.status;
+  const purchaseActive =
+    paymentStatus?.payment?.purpose === "MEDIA_PURCHASE" &&
+    paymentStatus?.payment?.paymentVerified === true &&
+    paymentStatus?.mediaPurchase?.accessGranted === true;
+  const presentation = getPaymentStatusPresentation(status, purchaseActive);
+  const hasPaymentRequest = Boolean(paymentId);
+  const terminal =
+    status === "FAILED" ||
+    status === "CANCELLED" ||
+    status === "REQUIRES_RECONCILIATION";
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/85 px-4 py-8 backdrop-blur-md"
+      role="presentation"
+      onMouseDown={(event) => {
+        if (event.target === event.currentTarget && !loading) onClose();
+      }}
+    >
+      <section
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="purchase-dialog-title"
+        className="my-auto w-full max-w-md overflow-hidden rounded-3xl border border-white/10 bg-[#19151e] shadow-2xl shadow-black/50"
+      >
+        <div className="relative border-b border-white/[0.08] px-6 pb-5 pt-7">
+          <div className="absolute -right-16 -top-24 h-56 w-56 rounded-full bg-[#c0445c]/15 blur-3xl" />
+          <div className="relative flex items-start justify-between gap-4">
+            <div>
+              <div className="inline-flex items-center gap-2 rounded-full border border-[#c0445c]/25 bg-[#c0445c]/10 px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.18em] text-[#e0778c]">
+                One-time video purchase
+              </div>
+              <h2 id="purchase-dialog-title" className="mt-4 text-2xl font-bold tracking-tight text-white">
+                Unlock this video
+              </h2>
+              <p className="mt-2 text-sm leading-6 text-gray-400">
+                Pay once to get ongoing access to this video.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={onClose}
+              disabled={loading}
+              aria-label="Close purchase dialog"
+              className="rounded-xl border border-white/10 px-3 py-2 text-xl text-gray-400 transition hover:bg-white/10 hover:text-white disabled:opacity-40"
+            >
+              ×
+            </button>
+          </div>
+        </div>
+
+        <div className="space-y-5 p-6">
+          <div className="rounded-2xl border border-[#c0445c]/20 bg-gradient-to-br from-[#3d1c31]/70 to-[#19151e] p-5">
+            <p className="text-xs font-semibold uppercase tracking-wider text-gray-400">Video</p>
+            <h3 className="mt-2 text-base font-bold text-white">{video.title}</h3>
+            <div className="mt-3 flex items-baseline gap-2">
+              <span className="text-sm font-medium text-gray-400">KES</span>
+              <span className="text-4xl font-extrabold tracking-tight text-white">
+                {formatKes(video.priceKes)}
+              </span>
+              <span className="text-xs text-gray-500">one-time</span>
+            </div>
+          </div>
+
+          {hasPaymentRequest ? (
+            <div className={`rounded-2xl border p-4 ${presentation.color}`}>
+              <div className="flex items-start gap-3">
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-black/15 text-lg font-bold">
+                  {presentation.icon}
+                </span>
+                <div className="min-w-0">
+                  <h3 className="font-semibold">
+                    {purchaseActive ? "Video unlocked" : presentation.title}
+                  </h3>
+                  <p className="mt-1 text-xs leading-5 opacity-80">
+                    {purchaseActive
+                      ? "Your payment is verified and this video is now available to watch."
+                      : presentation.description}
+                  </p>
+                </div>
+              </div>
+              {!purchaseActive && !terminal && (
+                <div className="mt-4 flex items-center gap-2 text-xs opacity-80">
+                  <span className="h-2 w-2 animate-pulse rounded-full bg-current" />
+                  Automatically checking payment status
+                </div>
+              )}
+              {purchaseActive && (
+                <button
+                  type="button"
+                  onClick={onWatch}
+                  className="mt-4 w-full rounded-xl bg-emerald-600 px-4 py-3 text-sm font-bold text-white transition hover:bg-emerald-500"
+                >
+                  Watch video →
+                </button>
+              )}
+            </div>
+          ) : (
+            <form onSubmit={onSubmit} className="space-y-4">
+              <div>
+                <label htmlFor="purchase-phone" className="mb-2 block text-sm font-semibold text-gray-300">
+                  M-Pesa phone number
+                </label>
+                <input
+                  id="purchase-phone"
+                  type="tel"
+                  autoComplete="tel"
+                  required
+                  value={phoneNumber}
+                  onChange={(event) => onPhoneNumberChange(event.target.value)}
+                  placeholder="07XXXXXXXX"
+                  className="w-full rounded-xl border border-white/10 bg-[#100d13] px-4 py-3.5 text-sm text-white outline-none transition placeholder:text-gray-600 focus:border-[#c0445c] focus:ring-2 focus:ring-[#c0445c]/15"
+                />
+                <p className="mt-2 text-xs leading-5 text-gray-500">
+                  Enter the Safaricom number that should receive your payment prompt.
+                </p>
+              </div>
+
+              {error && (
+                <div role="alert" className="rounded-xl border border-red-500/20 bg-red-500/10 p-3 text-sm leading-5 text-red-300">
+                  {error}
+                </div>
+              )}
+
+              <button
+                type="submit"
+                disabled={loading || !phoneNumber.trim()}
+                className="flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#c0445c] to-[#9e3049] px-5 py-4 text-sm font-bold text-white shadow-lg shadow-[#c0445c]/15 transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                {loading ? "Connecting to M-Pesa..." : `Pay KES ${formatKes(video.priceKes)} with M-Pesa →`}
+              </button>
+            </form>
+          )}
+
+          {paymentMessage && (
+            <div role="status" className="rounded-xl border border-white/[0.08] bg-black/20 p-3 text-xs leading-6 text-gray-300">
+              {paymentMessage}
+            </div>
+          )}
+
+          {hasPaymentRequest && !purchaseActive && (
+            <p className="rounded-xl border border-white/[0.06] bg-black/20 p-3 text-xs leading-5 text-gray-400">
+              Do not submit another payment for this transaction. Access is granted only after payment verification and purchase activation.
+            </p>
+          )}
+
+          <div className="flex items-center justify-center gap-2 border-t border-white/[0.06] pt-4 text-[11px] text-gray-500">
+            <span className="text-emerald-400">●</span>
+            Secure one-time payment · M-Pesa
+          </div>
+        </div>
+      </section>
+    </div>
+  );
+}
+
 function PublicCreatorProfilePage() {
   const { username } = useParams();
 
@@ -399,6 +584,16 @@ function PublicCreatorProfilePage() {
   const [reservation, setReservation] = useState(null);
   const [paymentId, setPaymentId] = useState(null);
   const [paymentStatus, setPaymentStatus] = useState(null);
+
+  const [purchaseDialogOpen, setPurchaseDialogOpen] = useState(false);
+  const [selectedPurchaseVideo, setSelectedPurchaseVideo] = useState(null);
+  const [purchasePhoneNumber, setPurchasePhoneNumber] = useState("");
+  const [purchaseLoading, setPurchaseLoading] = useState(false);
+  const [purchaseError, setPurchaseError] = useState("");
+  const [purchasePaymentMessage, setPurchasePaymentMessage] = useState("");
+  const [purchaseReservation, setPurchaseReservation] = useState(null);
+  const [purchasePaymentId, setPurchasePaymentId] = useState(null);
+  const [purchasePaymentStatus, setPurchasePaymentStatus] = useState(null);
 
   const loadProfile = useCallback(async () => {
     setLoading(true);
@@ -552,6 +747,178 @@ function PublicCreatorProfilePage() {
       }
     };
   }, [paymentId, loadVideos, videoPage]);
+
+  // A purchase is complete only when this payment is verified AND its own
+  // media-purchase reservation has been activated by the settlement worker.
+  useEffect(() => {
+    if (!purchasePaymentId) return undefined;
+
+    let cancelled = false;
+    let timeoutId = null;
+    let checking = false;
+
+    const checkPurchaseStatus = async () => {
+      if (cancelled || checking) return;
+      checking = true;
+      let shouldContinue = true;
+
+      try {
+        const response = await getPaymentStatus(purchasePaymentId);
+        if (cancelled) return;
+
+        setPurchasePaymentStatus(response);
+
+        const status = response.payment?.status;
+        const purchaseActive =
+          response.payment?.purpose === "MEDIA_PURCHASE" &&
+          response.payment?.paymentVerified === true &&
+          response.mediaPurchase?.accessGranted === true;
+
+        if (purchaseActive) {
+          shouldContinue = false;
+          setPurchasePaymentMessage(
+            "Payment verified and purchase activated. Your video is ready to watch.",
+          );
+          setPurchaseReservation((current) =>
+            current ? { ...current, status: "ACTIVE" } : current,
+          );
+          loadVideos(videoPage);
+        } else if (status === "REQUIRES_RECONCILIATION") {
+          shouldContinue = false;
+          setPurchasePaymentMessage(
+            "This transaction requires reconciliation. Do not submit another payment.",
+          );
+        } else if (status === "FAILED" || status === "CANCELLED") {
+          shouldContinue = false;
+          setPurchasePaymentMessage(
+            response.payment?.message ||
+              "The payment was not completed. This transaction cannot be retried automatically.",
+          );
+        } else if (status === "SUCCEEDED") {
+          setPurchasePaymentMessage(
+            "Payment verified. We are waiting for the video purchase to be activated.",
+          );
+        } else if (status === "UNKNOWN") {
+          setPurchasePaymentMessage(
+            "The payment outcome is uncertain and is being reconciled. Do not pay again.",
+          );
+        } else {
+          setPurchasePaymentMessage(
+            "Waiting for M-Pesa confirmation. Complete the payment prompt on your phone.",
+          );
+        }
+      } catch {
+        if (!cancelled) {
+          setPurchasePaymentMessage(
+            "We couldn't refresh the payment status. We'll try again automatically. Do not initiate another payment.",
+          );
+        }
+      } finally {
+        checking = false;
+        if (!cancelled && shouldContinue) {
+          timeoutId = setTimeout(checkPurchaseStatus, 5000);
+        }
+      }
+    };
+
+    checkPurchaseStatus();
+
+    return () => {
+      cancelled = true;
+      if (timeoutId) clearTimeout(timeoutId);
+    };
+  }, [purchasePaymentId, loadVideos, videoPage]);
+
+  const openPurchaseDialog = (video) => {
+    setSelectedPurchaseVideo(video);
+    setPurchaseReservation(null);
+    setPurchasePaymentId(null);
+    setPurchasePaymentStatus(null);
+    setPurchasePhoneNumber("");
+    setPurchaseError("");
+    setPurchasePaymentMessage("");
+    setPurchaseDialogOpen(true);
+  };
+
+  const handleMediaPurchasePayment = async (event) => {
+    event.preventDefault();
+    if (purchaseLoading || purchasePaymentId || !selectedPurchaseVideo) return;
+
+    if (!selectedPurchaseVideo.id) {
+      setPurchaseError("The video ID is missing. Please refresh the page.");
+      return;
+    }
+
+    setPurchaseLoading(true);
+    setPurchaseError("");
+    setPurchasePaymentMessage("");
+
+    try {
+      let currentReservation = purchaseReservation;
+
+      if (!currentReservation) {
+        const reservationResponse = await createMediaPurchaseReservation({
+          mediaId: selectedPurchaseVideo.id,
+          clientRequestId: crypto.randomUUID(),
+        });
+        currentReservation = reservationResponse.reservation;
+
+        if (!currentReservation?.id) {
+          throw new Error("The video purchase reservation response was incomplete.");
+        }
+        setPurchaseReservation(currentReservation);
+      }
+
+      if (currentReservation.status === "ACTIVE") {
+        setPurchasePaymentMessage("You already own this video. You can watch it now.");
+        return;
+      }
+
+      const paymentResponse = await initiateMediaPurchaseMpesaPayment({
+        mediaPurchaseId: currentReservation.id,
+        phoneNumber: purchasePhoneNumber.trim(),
+      });
+
+      if (paymentResponse.paymentId) {
+        setPurchasePaymentId(paymentResponse.paymentId);
+      }
+
+      if (
+        paymentResponse.initiationStatus === "ACCEPTED" ||
+        paymentResponse.status === "PROCESSING"
+      ) {
+        setPurchasePaymentMessage(
+          paymentResponse.customerMessage ||
+            "M-Pesa has received your payment request. Check your phone and enter your PIN.",
+        );
+      } else if (
+        paymentResponse.initiationStatus === "UNKNOWN" ||
+        paymentResponse.status === "UNKNOWN" ||
+        paymentResponse.status === "REQUIRES_RECONCILIATION"
+      ) {
+        setPurchasePaymentMessage(
+          "The payment outcome is uncertain. Do not submit another payment request while reconciliation is pending.",
+        );
+      } else if (!paymentResponse.paymentId) {
+        setPurchasePaymentMessage(
+          paymentResponse.message ||
+            "The response did not include a payment ID. Contact support before attempting another payment.",
+        );
+      } else {
+        setPurchasePaymentMessage(
+          paymentResponse.message || "Your payment request has been received. Checking its status.",
+        );
+      }
+    } catch (requestError) {
+      setPurchaseError(
+        requestError.response?.data?.message ||
+          requestError.message ||
+          "We couldn't initiate the video purchase payment.",
+      );
+    } finally {
+      setPurchaseLoading(false);
+    }
+  };
 
   const openSubscriptionDialog = () => {
     setSubscriptionError("");
@@ -900,6 +1267,7 @@ function PublicCreatorProfilePage() {
                   video={video}
                   onPlay={setSelectedVideo}
                   onSubscribe={openSubscriptionDialog}
+                  onPurchase={openPurchaseDialog}
                 />
               ))}
             </div>
@@ -962,6 +1330,25 @@ function PublicCreatorProfilePage() {
         <VideoPlayerModal
           video={selectedVideo}
           onClose={() => setSelectedVideo(null)}
+        />
+      )}
+
+      {purchaseDialogOpen && selectedPurchaseVideo && (
+        <MediaPurchaseDialog
+          video={selectedPurchaseVideo}
+          loading={purchaseLoading}
+          error={purchaseError}
+          paymentMessage={purchasePaymentMessage}
+          paymentId={purchasePaymentId}
+          paymentStatus={purchasePaymentStatus}
+          phoneNumber={purchasePhoneNumber}
+          onPhoneNumberChange={setPurchasePhoneNumber}
+          onSubmit={handleMediaPurchasePayment}
+          onClose={() => setPurchaseDialogOpen(false)}
+          onWatch={() => {
+            setPurchaseDialogOpen(false);
+            setSelectedVideo(selectedPurchaseVideo);
+          }}
         />
       )}
 
