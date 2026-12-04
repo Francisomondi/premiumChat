@@ -39,6 +39,10 @@ function formatDate(date) {
   });
 }
 
+function formatKes(amount) {
+  return `KES ${Number(amount || 0).toLocaleString("en-KE")}`;
+}
+
 function getStatusStyle(status) {
   const styles = {
     UPLOADING: "bg-sky-50 text-sky-700 ring-sky-200",
@@ -61,10 +65,22 @@ function getModerationLabel(status) {
   return labels[status] || "Not reviewed";
 }
 
+function getAccessLabel(media) {
+  if (media.accessPolicy === "PURCHASE_ONLY") {
+    return `Pay per video · ${formatKes(media.priceKes)}`;
+  }
+
+  if (media.accessPolicy === "SUBSCRIBERS_ONLY") {
+    return "Subscribers only";
+  }
+
+  return "Free access";
+}
+
 function StatusBadge({ status }) {
   return (
     <span
-      className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold ring-1 ${getStatusStyle(status)}`}
+      className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold ring-1 ${getStatusStyle(status)}`}
     >
       <span className="h-1.5 w-1.5 rounded-full bg-current" />
       {status || "UNKNOWN"}
@@ -77,7 +93,7 @@ function PublicationBadge({ status }) {
 
   return (
     <span
-      className={`inline-flex items-center rounded-full px-3 py-1 text-xs font-semibold ${
+      className={`inline-flex items-center rounded-full px-2.5 py-1 text-xs font-semibold ${
         published
           ? "bg-rose-50 text-rose-800"
           : "bg-slate-100 text-slate-600"
@@ -90,28 +106,28 @@ function PublicationBadge({ status }) {
 
 function StatCard({ label, value, description, icon, tone = "slate" }) {
   const tones = {
-    slate: "bg-slate-50 text-slate-700",
-    amber: "bg-amber-50 text-amber-800",
-    emerald: "bg-emerald-50 text-emerald-800",
-    rose: "bg-rose-50 text-rose-800",
+    slate: "bg-slate-100 text-slate-700",
+    amber: "bg-amber-100 text-amber-800",
+    emerald: "bg-emerald-100 text-emerald-800",
+    rose: "bg-rose-100 text-rose-800",
   };
 
   return (
-    <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-      <div className="flex items-center justify-between gap-3">
-        <p className="text-sm font-medium text-slate-500">{label}</p>
+    <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+      <div className="flex items-center justify-between gap-2">
+        <p className="text-xs font-semibold text-slate-500">{label}</p>
         <span
-          className={`flex h-10 w-10 items-center justify-center rounded-xl text-lg ${tones[tone]}`}
+          className={`flex h-8 w-8 items-center justify-center rounded-lg text-sm ${tones[tone]}`}
         >
           {icon}
         </span>
       </div>
 
-      <p className="mt-4 text-3xl font-extrabold tracking-tight text-slate-950">
+      <p className="mt-2 text-2xl font-extrabold tracking-tight text-slate-950">
         {value}
       </p>
 
-      <p className="mt-1 text-xs text-slate-500">{description}</p>
+      <p className="mt-0.5 text-xs text-slate-500">{description}</p>
     </div>
   );
 }
@@ -120,7 +136,7 @@ function UploadStep({ number, label, active, complete }) {
   return (
     <div className="flex min-w-0 items-center gap-2">
       <span
-        className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-bold ${
+        className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-bold ${
           complete
             ? "bg-emerald-100 text-emerald-800"
             : active
@@ -166,7 +182,6 @@ function VideoAccessSettings({ media, onSave }) {
 
   const savedPolicy = media.accessPolicy || "FREE";
   const savedPrice = media.priceKes || 0;
-
   const currentPrice = isPurchaseOnly ? numericPrice : 0;
 
   const hasChanges =
@@ -176,17 +191,20 @@ function VideoAccessSettings({ media, onSave }) {
     {
       value: "FREE",
       title: "Free",
-      description: "Anyone can watch when you publish this video.",
+      description: "Everyone can watch this video when published.",
+      icon: "◎",
     },
     {
       value: "SUBSCRIBERS_ONLY",
       title: "Subscribers only",
       description: "Only fans with an active subscription can watch.",
+      icon: "♧",
     },
     {
       value: "PURCHASE_ONLY",
       title: "Pay per video",
       description: "Fans pay once to unlock this video.",
+      icon: "◆",
     },
   ];
 
@@ -210,12 +228,12 @@ function VideoAccessSettings({ media, onSave }) {
           : "",
       );
 
-      setSuccess("Your video access settings have been saved.");
+      setSuccess("Access settings saved successfully.");
     } catch (err) {
       setError(
         err.response?.data?.message ||
           err.message ||
-          "Could not save your access settings. Please try again.",
+          "Could not save your settings. Please try again.",
       );
     } finally {
       setSaving(false);
@@ -223,18 +241,23 @@ function VideoAccessSettings({ media, onSave }) {
   }
 
   return (
-    <div className="mt-5 rounded-2xl border border-slate-200 bg-slate-50 p-4">
-      <div className="mb-4">
-        <h4 className="text-sm font-bold text-slate-900">
-          Access & pricing
-        </h4>
+    <div className="mt-4 rounded-xl border border-slate-200 bg-slate-50 p-4">
+      <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h4 className="text-sm font-bold text-slate-900">
+            Access & pricing
+          </h4>
+          <p className="mt-0.5 text-xs text-slate-500">
+            Choose how fans can access this video.
+          </p>
+        </div>
 
-        <p className="mt-1 text-xs leading-5 text-slate-500">
-          Choose how fans can access this video.
-        </p>
+        <span className="mt-1 inline-flex w-fit items-center rounded-full bg-white px-3 py-1 text-xs font-semibold text-slate-700 ring-1 ring-slate-200 sm:mt-0">
+          {getAccessLabel(media)}
+        </span>
       </div>
 
-      <div className="grid gap-2">
+      <div className="mt-3 grid gap-2 md:grid-cols-3">
         {options.map((option) => {
           const selected = accessPolicy === option.value;
 
@@ -248,51 +271,51 @@ function VideoAccessSettings({ media, onSave }) {
                 setSuccess("");
               }}
               aria-pressed={selected}
-              className={`rounded-xl border p-3 text-left transition ${
+              className={`rounded-lg border p-3 text-left transition ${
                 selected
-                  ? "border-slate-900 bg-white ring-1 ring-slate-900"
+                  ? "border-rose-700 bg-white ring-1 ring-rose-700"
                   : "border-slate-200 bg-white hover:border-slate-400"
               }`}
             >
-              <div className="flex items-start gap-3">
+              <div className="flex items-center justify-between gap-2">
                 <span
-                  className={`mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full border ${
-                    selected
-                      ? "border-slate-900"
-                      : "border-slate-300"
+                  className={`text-base ${
+                    selected ? "text-rose-800" : "text-slate-500"
                   }`}
                 >
-                  {selected && (
-                    <span className="h-2 w-2 rounded-full bg-slate-900" />
-                  )}
+                  {option.icon}
                 </span>
 
-                <span className="min-w-0">
-                  <span className="block text-sm font-semibold text-slate-900">
-                    {option.title}
+                {selected && (
+                  <span className="text-xs font-bold text-rose-800">
+                    Selected
                   </span>
-
-                  <span className="mt-1 block text-xs leading-5 text-slate-500">
-                    {option.description}
-                  </span>
-                </span>
+                )}
               </div>
+
+              <span className="mt-2 block text-sm font-bold text-slate-900">
+                {option.title}
+              </span>
+
+              <span className="mt-1 block text-xs leading-5 text-slate-500">
+                {option.description}
+              </span>
             </button>
           );
         })}
       </div>
 
       {isPurchaseOnly && (
-        <div className="mt-4">
+        <div className="mt-3 rounded-lg border border-rose-100 bg-white p-3">
           <label
             htmlFor={`video-price-${media.id}`}
             className="mb-2 block text-sm font-semibold text-slate-800"
           >
-            Video price (KES)
+            Set your video price
           </label>
 
-          <div className="flex items-center overflow-hidden rounded-xl border border-slate-300 bg-white focus-within:border-slate-900">
-            <span className="border-r border-slate-200 px-3 py-3 text-sm font-semibold text-slate-500">
+          <div className="flex max-w-sm items-center overflow-hidden rounded-lg border border-slate-300 focus-within:border-rose-600">
+            <span className="border-r border-slate-200 bg-slate-50 px-3 py-2.5 text-sm font-bold text-slate-600">
               KES
             </span>
 
@@ -309,12 +332,12 @@ function VideoAccessSettings({ media, onSave }) {
                 setSuccess("");
               }}
               placeholder="e.g. 200"
-              className="w-full min-w-0 border-0 bg-transparent px-3 py-3 text-sm text-slate-900 outline-none focus:ring-0"
+              className="w-full min-w-0 px-3 py-2.5 text-sm text-slate-900 outline-none"
             />
           </div>
 
           <p className="mt-2 text-xs text-slate-500">
-            Fans pay this amount once to unlock the video.
+            Fans will pay this amount once to unlock your video.
           </p>
 
           {!validPrice && (
@@ -326,29 +349,41 @@ function VideoAccessSettings({ media, onSave }) {
       )}
 
       {error && (
-        <p className="mt-3 rounded-lg bg-red-50 p-3 text-sm text-red-700">
+        <p
+          role="alert"
+          className="mt-3 rounded-lg bg-red-50 p-3 text-xs font-medium text-red-700"
+        >
           {error}
         </p>
       )}
 
       {success && (
-        <p className="mt-3 rounded-lg bg-emerald-50 p-3 text-sm text-emerald-700">
-          {success}
+        <p
+          role="status"
+          className="mt-3 rounded-lg bg-emerald-50 p-3 text-xs font-medium text-emerald-700"
+        >
+          ✓ {success}
         </p>
       )}
 
-      <button
-        type="button"
-        onClick={handleSave}
-        disabled={saving || !hasChanges || !validPrice}
-        className="mt-4 w-full rounded-xl bg-slate-900 px-4 py-3 text-sm font-semibold text-white transition hover:bg-slate-700 disabled:cursor-not-allowed disabled:opacity-40"
-      >
-        {saving
-          ? "Saving settings..."
-          : hasChanges
-            ? "Save access settings"
-            : "Settings saved"}
-      </button>
+      <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+        <p className="text-xs text-slate-500">
+          Changes apply to this video only.
+        </p>
+
+        <button
+          type="button"
+          onClick={handleSave}
+          disabled={saving || !hasChanges || !validPrice}
+          className="inline-flex items-center justify-center rounded-lg bg-slate-950 px-5 py-2.5 text-xs font-bold text-white transition hover:bg-rose-800 disabled:cursor-not-allowed disabled:opacity-40"
+        >
+          {saving
+            ? "Saving..."
+            : hasChanges
+              ? "Save access settings"
+              : "Settings saved"}
+        </button>
+      </div>
     </div>
   );
 }
@@ -357,6 +392,7 @@ function CreatorMediaCard({
   media,
   onPublish,
   onUnpublish,
+  onUpdateAccess,
   actionLoading,
 }) {
   const duration = formatDuration(media.durationSeconds);
@@ -372,93 +408,85 @@ function CreatorMediaCard({
     media.publicationStatus === "PUBLISHED";
 
   return (
-    <article className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm transition hover:border-slate-300 hover:shadow-md">
-      <div className="p-5 sm:p-6">
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+    <article className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm transition hover:border-slate-300 hover:shadow-md">
+      <div className="p-4 sm:p-5">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
               <StatusBadge status={media.status} />
               <PublicationBadge status={media.publicationStatus} />
             </div>
 
-            <h3 className="mt-3 break-words text-lg font-bold text-slate-950">
+            <h3 className="mt-2 break-words text-base font-bold text-slate-950">
               {media.title || "Untitled video"}
             </h3>
 
             {media.description && (
-              <p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-slate-600">
+              <p className="mt-1 line-clamp-2 whitespace-pre-wrap text-sm leading-5 text-slate-600">
                 {media.description}
               </p>
             )}
 
-            <p className="mt-3 text-xs text-slate-500">
+            <p className="mt-2 text-xs text-slate-500">
               Added {formatDate(media.createdAt)}
             </p>
           </div>
 
-          <div className="rounded-xl bg-slate-50 px-4 py-3 sm:min-w-40">
-            <p className="text-xs font-medium text-slate-500">
-              Moderation
-            </p>
-
-            <p className="mt-1 text-sm font-semibold text-slate-800">
-              {getModerationLabel(media.moderationStatus)}
-            </p>
+          <div className="flex items-center gap-2 rounded-lg bg-slate-50 px-3 py-2 sm:min-w-36">
+            <span className="h-2 w-2 rounded-full bg-slate-400" />
+            <div>
+              <p className="text-xs text-slate-500">Moderation</p>
+              <p className="text-xs font-bold text-slate-800">
+                {getModerationLabel(media.moderationStatus)}
+              </p>
+            </div>
           </div>
         </div>
 
-        <div className="mt-5 grid grid-cols-2 gap-3 border-t border-slate-100 pt-5 sm:grid-cols-4">
-          <div className="rounded-xl bg-slate-50 p-3">
-            <p className="text-xs text-slate-500">Original size</p>
-            <p className="mt-1 text-sm font-bold text-slate-900">
-              {formatBytes(media.sizeBytes)}
-            </p>
-          </div>
-
-          <div className="rounded-xl bg-slate-50 p-3">
-            <p className="text-xs text-slate-500">Duration</p>
-            <p className="mt-1 text-sm font-bold text-slate-900">
-              {duration || "Processing"}
-            </p>
-          </div>
-
-          <div className="rounded-xl bg-slate-50 p-3">
-            <p className="text-xs text-slate-500">Resolution</p>
-            <p className="mt-1 text-sm font-bold text-slate-900">
-              {media.width && media.height
+        <div className="mt-4 grid grid-cols-2 gap-2 border-t border-slate-100 pt-4 sm:grid-cols-4">
+          {[
+            ["File size", formatBytes(media.sizeBytes)],
+            ["Duration", duration || "Processing"],
+            [
+              "Resolution",
+              media.width && media.height
                 ? `${media.width} × ${media.height}`
-                : "Pending"}
-            </p>
-          </div>
-
-          <div className="rounded-xl bg-slate-50 p-3">
-            <p className="text-xs text-slate-500">Processed size</p>
-            <p className="mt-1 text-sm font-bold text-slate-900">
-              {media.processedSizeBytes
+                : "Pending",
+            ],
+            [
+              "Processed",
+              media.processedSizeBytes
                 ? formatBytes(media.processedSizeBytes)
-                : "Pending"}
-            </p>
-          </div>
+                : "Pending",
+            ],
+          ].map(([label, value]) => (
+            <div key={label} className="rounded-lg bg-slate-50 px-3 py-2">
+              <p className="text-xs text-slate-500">{label}</p>
+              <p className="mt-1 text-sm font-bold text-slate-900">
+                {value}
+              </p>
+            </div>
+          ))}
         </div>
 
         {media.status === "PROCESSING" && (
-          <div className="mt-5 rounded-xl border border-amber-200 bg-amber-50 p-4">
+          <div className="mt-4 rounded-lg border border-amber-200 bg-amber-50 p-3">
             <p className="text-sm font-semibold text-amber-900">
-              Your video is being processed
+              Video processing in progress
             </p>
-            <p className="mt-1 text-sm leading-5 text-amber-800">
-              We are preparing your video for moderation. It remains
-              private during this stage.
+            <p className="mt-1 text-xs leading-5 text-amber-800">
+              We are preparing your video for review. It remains private
+              during this stage.
             </p>
           </div>
         )}
 
         {media.status === "UPLOADING" && (
-          <div className="mt-5 rounded-xl border border-sky-200 bg-sky-50 p-4">
+          <div className="mt-4 rounded-lg border border-sky-200 bg-sky-50 p-3">
             <p className="text-sm font-semibold text-sky-900">
               Upload confirmation pending
             </p>
-            <p className="mt-1 text-sm text-sky-800">
+            <p className="mt-1 text-xs text-sky-800">
               This video is awaiting upload completion.
             </p>
           </div>
@@ -466,62 +494,63 @@ function CreatorMediaCard({
 
         {media.status === "READY" &&
           media.moderationStatus === "PENDING" && (
-            <div className="mt-5 rounded-xl border border-amber-200 bg-amber-50 p-4">
+            <div className="mt-4 rounded-lg border border-amber-200 bg-amber-50 p-3">
               <p className="text-sm font-semibold text-amber-900">
-                Processing complete — awaiting moderation
+                Awaiting moderation
               </p>
-              <p className="mt-1 text-sm text-amber-800">
+              <p className="mt-1 text-xs text-amber-800">
                 Your video is ready for review but cannot be published yet.
               </p>
             </div>
           )}
 
         {canPublish && (
-          <div className="mt-5 rounded-xl border border-emerald-200 bg-emerald-50 p-4">
+          <div className="mt-4 rounded-lg border border-emerald-200 bg-emerald-50 p-3">
             <p className="text-sm font-semibold text-emerald-900">
               Your video has been approved!
             </p>
-            <p className="mt-1 text-sm text-emerald-800">
-              It is ready. Publish it when you want to make it available
-              to fans.
+            <p className="mt-1 text-xs text-emerald-800">
+              Choose its access settings below, then publish when ready.
             </p>
           </div>
         )}
 
         {media.status === "FAILED" && (
-          <div className="mt-5 rounded-xl border border-red-200 bg-red-50 p-4">
+          <div className="mt-4 rounded-lg border border-red-200 bg-red-50 p-3">
             <p className="text-sm font-semibold text-red-900">
               Video processing failed
             </p>
-            <p className="mt-1 text-sm text-red-800">
-              This video is not available to fans. Please contact support
-              if the problem persists.
+            <p className="mt-1 text-xs text-red-800">
+              This video is not available to fans. Contact support if the
+              problem persists.
             </p>
           </div>
         )}
 
         {media.moderationStatus === "REJECTED" && (
-          <div className="mt-5 rounded-xl border border-red-200 bg-red-50 p-4">
+          <div className="mt-4 rounded-lg border border-red-200 bg-red-50 p-3">
             <p className="text-sm font-semibold text-red-900">
               Video rejected during moderation
             </p>
 
             {media.rejectionReason && (
-              <p className="mt-1 text-sm leading-5 text-red-800">
+              <p className="mt-1 text-xs leading-5 text-red-800">
                 Reason: {media.rejectionReason}
               </p>
             )}
           </div>
         )}
 
+        <VideoAccessSettings media={media} onSave={onUpdateAccess} />
+
         {canPublish && (
-          <div className="mt-5 flex flex-col gap-3 border-t border-slate-100 pt-5 sm:flex-row sm:items-center sm:justify-between">
+          <div className="mt-4 flex flex-col gap-3 border-t border-slate-100 pt-4 sm:flex-row sm:items-center sm:justify-between">
             <div>
               <p className="text-sm font-semibold text-slate-900">
-                Ready to share with your fans?
+                Ready to share?
               </p>
-              <p className="mt-1 text-xs text-slate-500">
-                Publishing makes this video eligible for fan access.
+              <p className="mt-0.5 text-xs text-slate-500">
+                Publishing makes the video eligible for fan access.
               </p>
             </div>
 
@@ -529,7 +558,7 @@ function CreatorMediaCard({
               type="button"
               onClick={() => onPublish(media)}
               disabled={actionLoading}
-              className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-rose-800 px-5 py-3 text-sm font-bold text-white shadow-sm transition hover:bg-rose-900 focus:outline-none focus:ring-4 focus:ring-rose-200 disabled:cursor-not-allowed disabled:opacity-50"
+              className="inline-flex shrink-0 items-center justify-center rounded-lg bg-rose-800 px-5 py-2.5 text-sm font-bold text-white transition hover:bg-rose-900 disabled:cursor-not-allowed disabled:opacity-50"
             >
               {actionLoading ? "Publishing..." : "Publish video"}
             </button>
@@ -537,12 +566,12 @@ function CreatorMediaCard({
         )}
 
         {canUnpublish && (
-          <div className="mt-5 flex flex-col gap-3 border-t border-slate-100 pt-5 sm:flex-row sm:items-center sm:justify-between">
+          <div className="mt-4 flex flex-col gap-3 border-t border-slate-100 pt-4 sm:flex-row sm:items-center sm:justify-between">
             <div>
               <p className="text-sm font-semibold text-emerald-900">
                 Your video is published
               </p>
-              <p className="mt-1 text-xs text-slate-500">
+              <p className="mt-0.5 text-xs text-slate-500">
                 Fans can access it according to its access policy.
               </p>
             </div>
@@ -551,7 +580,7 @@ function CreatorMediaCard({
               type="button"
               onClick={() => onUnpublish(media)}
               disabled={actionLoading}
-              className="inline-flex shrink-0 items-center justify-center rounded-xl border border-slate-300 bg-white px-5 py-3 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+              className="inline-flex shrink-0 items-center justify-center rounded-lg border border-slate-300 bg-white px-5 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
             >
               {actionLoading ? "Unpublishing..." : "Unpublish video"}
             </button>
@@ -559,7 +588,7 @@ function CreatorMediaCard({
         )}
 
         {media.publishedAt && (
-          <p className="mt-4 text-xs text-slate-500">
+          <p className="mt-3 text-xs text-slate-500">
             Published {formatDate(media.publishedAt)}
           </p>
         )}
@@ -570,14 +599,14 @@ function CreatorMediaCard({
 
 function EmptyLibrary() {
   return (
-    <div className="rounded-2xl border border-dashed border-slate-300 bg-white px-6 py-14 text-center">
-      <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-rose-50 text-rose-800">
+    <div className="rounded-xl border border-dashed border-slate-300 bg-white px-5 py-10 text-center">
+      <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl bg-rose-50 text-rose-800">
         <svg
           viewBox="0 0 24 24"
           fill="none"
           stroke="currentColor"
           strokeWidth="1.7"
-          className="h-7 w-7"
+          className="h-6 w-6"
           aria-hidden="true"
         >
           <rect x="3" y="5" width="18" height="14" rx="2" />
@@ -585,15 +614,22 @@ function EmptyLibrary() {
         </svg>
       </div>
 
-      <h3 className="mt-4 text-lg font-bold text-slate-950">
+      <h3 className="mt-3 text-base font-bold text-slate-950">
         Your video library is empty
       </h3>
 
-      <p className="mx-auto mt-2 max-w-sm text-sm leading-6 text-slate-500">
+      <p className="mx-auto mt-1 max-w-sm text-sm leading-6 text-slate-500">
         Upload your first video to start building your creator library.
         Your videos will appear here as they move through processing
         and moderation.
       </p>
+
+      <a
+        href="#upload-video"
+        className="mt-4 inline-flex rounded-lg bg-rose-800 px-4 py-2.5 text-sm font-bold text-white transition hover:bg-rose-900"
+      >
+        Upload your first video
+      </a>
     </div>
   );
 }
@@ -888,6 +924,35 @@ export default function CreatorContentPage() {
     return handlePublicationAction(media, "unpublish");
   }
 
+  async function handleUpdateAccess(media, payload) {
+    const result = await updateCreatorMediaAccess(
+      media.id,
+      payload,
+    );
+
+    const updatedMedia = result.media;
+
+    if (!updatedMedia) {
+      throw new Error(
+        "The server did not return the updated video.",
+      );
+    }
+
+    setMediaItems((items) =>
+      items.map((item) =>
+        item.id === updatedMedia.id ? updatedMedia : item,
+      ),
+    );
+
+    setUploadedMedia((current) =>
+      current?.id === updatedMedia.id
+        ? updatedMedia
+        : current,
+    );
+
+    return updatedMedia;
+  }
+
   const videoSize = file ? formatBytes(file.size) : "";
 
   const processingCount = mediaItems.filter(
@@ -908,59 +973,63 @@ export default function CreatorContentPage() {
   ).length;
 
   return (
-    <div className="mx-auto w-full max-w-7xl space-y-8 pb-12">
-      {/* Dashboard heading */}
-      <header className="relative overflow-hidden rounded-3xl bg-slate-950 px-6 py-8 text-white shadow-sm sm:px-9 sm:py-10">
-        <div className="pointer-events-none absolute -right-16 -top-24 h-72 w-72 rounded-full bg-rose-700/30 blur-3xl" />
-        <div className="pointer-events-none absolute -bottom-32 right-1/3 h-64 w-64 rounded-full bg-rose-500/10 blur-3xl" />
+    <div className="mx-auto w-full max-w-7xl space-y-6 pb-10">
+      {/* Creator Studio header */}
+      <header className="relative overflow-hidden rounded-2xl bg-slate-950 px-5 py-6 text-white shadow-sm sm:px-7">
+        <div className="pointer-events-none absolute -right-16 -top-24 h-64 w-64 rounded-full bg-rose-700/30 blur-3xl" />
+        <div className="pointer-events-none absolute -bottom-24 right-1/3 h-48 w-48 rounded-full bg-rose-500/10 blur-3xl" />
 
-        <div className="relative flex flex-col gap-6 sm:flex-row sm:items-center sm:justify-between">
+        <div className="relative flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
           <div className="max-w-2xl">
-            <p className="text-xs font-bold uppercase tracking-[0.2em] text-rose-300">
+            <p className="text-xs font-bold uppercase tracking-[0.18em] text-rose-300">
               Creator Studio
             </p>
 
-            <h1 className="mt-3 text-3xl font-extrabold tracking-tight sm:text-4xl">
-              Your content, your stage.
+            <h1 className="mt-2 text-2xl font-extrabold tracking-tight sm:text-3xl">
+              Your content. Your stage.
             </h1>
 
-            <p className="mt-3 text-sm leading-6 text-slate-300 sm:text-base">
-              Manage your videos, follow their review progress and
-              decide when approved content becomes available to fans.
+            <p className="mt-2 max-w-xl text-sm leading-6 text-slate-300">
+              Upload videos, manage reviews, set your prices and control
+              what your fans can watch.
             </p>
           </div>
 
           <a
             href="#upload-video"
-            className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-rose-700 px-5 py-3 text-sm font-bold text-white shadow-sm transition hover:bg-rose-600 focus:outline-none focus:ring-4 focus:ring-rose-400/30"
+            className="inline-flex shrink-0 items-center justify-center gap-2 rounded-lg bg-rose-700 px-5 py-3 text-sm font-bold text-white transition hover:bg-rose-600"
           >
             <span className="text-lg leading-none">+</span>
             Upload a video
           </a>
         </div>
 
-        <div className="relative mt-8 flex flex-wrap items-center gap-x-6 gap-y-2 border-t border-white/10 pt-5 text-xs text-slate-300">
-          <span className="flex items-center gap-2">
-            <span className="h-2 w-2 rounded-full bg-emerald-400" />
-            Secure private storage
-          </span>
-          <span className="flex items-center gap-2">
-            <span className="h-2 w-2 rounded-full bg-rose-400" />
-            Creator-controlled publishing
-          </span>
-          <span className="flex items-center gap-2">
-            <span className="h-2 w-2 rounded-full bg-amber-400" />
-            Moderation protected
-          </span>
-        </div>
+        <nav
+          aria-label="Creator Studio navigation"
+          className="relative mt-5 flex flex-wrap gap-2 border-t border-white/10 pt-4"
+        >
+          <a
+            href="#upload-video"
+            className="rounded-lg bg-white/10 px-3 py-2 text-xs font-semibold text-white transition hover:bg-white/20"
+          >
+            ↑ Upload
+          </a>
+
+          <a
+            href="#video-library"
+            className="rounded-lg bg-white/10 px-3 py-2 text-xs font-semibold text-white transition hover:bg-white/20"
+          >
+            ▣ My video library
+          </a>
+        </nav>
       </header>
 
-      {/* Library overview */}
-      <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      {/* Overview */}
+      <section className="grid grid-cols-2 gap-3 xl:grid-cols-4">
         <StatCard
           label="Total videos"
           value={mediaItems.length}
-          description="Videos in your library"
+          description="In your library"
           icon="▣"
           tone="slate"
         />
@@ -968,7 +1037,7 @@ export default function CreatorContentPage() {
         <StatCard
           label="Processing"
           value={processingCount}
-          description="Uploads being prepared"
+          description="Being prepared"
           icon="◷"
           tone="amber"
         />
@@ -976,7 +1045,7 @@ export default function CreatorContentPage() {
         <StatCard
           label="Ready to publish"
           value={readyCount}
-          description="Approved videos waiting for you"
+          description="Approved videos"
           icon="✓"
           tone="emerald"
         />
@@ -984,7 +1053,7 @@ export default function CreatorContentPage() {
         <StatCard
           label="Published"
           value={publishedCount}
-          description="Videos currently published"
+          description="Currently published"
           icon="▶"
           tone="rose"
         />
@@ -993,32 +1062,31 @@ export default function CreatorContentPage() {
       {/* Upload section */}
       <section
         id="upload-video"
-        className="grid grid-cols-1 items-start gap-6 xl:grid-cols-[minmax(0,1fr)_320px]"
+        className="grid grid-cols-1 items-start gap-4 xl:grid-cols-[minmax(0,1fr)_280px]"
       >
         <form
           onSubmit={handleSubmit}
-          className="min-w-0 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-7"
+          className="min-w-0 rounded-xl border border-slate-200 bg-white p-5 shadow-sm"
         >
-          <div className="mb-7">
-            <p className="text-xs font-bold uppercase tracking-[0.16em] text-rose-700">
+          <div className="mb-5">
+            <p className="text-xs font-bold uppercase tracking-[0.14em] text-rose-700">
               Create something new
             </p>
 
-            <h2 className="mt-2 text-2xl font-extrabold tracking-tight text-slate-950">
-              Upload your video
+            <h2 className="mt-1.5 text-xl font-extrabold text-slate-950">
+              Upload a video
             </h2>
 
-            <p className="mt-2 text-sm leading-6 text-slate-500">
-              Add your video details and upload it securely to your
-              creator library.
+            <p className="mt-1 text-sm text-slate-500">
+              Add your video details and upload it securely.
             </p>
           </div>
 
-          <div className="space-y-5">
+          <div className="space-y-4">
             <div>
               <label
                 htmlFor="video-title"
-                className="mb-2 block text-sm font-semibold text-slate-800"
+                className="mb-1.5 block text-sm font-semibold text-slate-800"
               >
                 Video title <span className="text-rose-600">*</span>
               </label>
@@ -1032,10 +1100,10 @@ export default function CreatorContentPage() {
                 required
                 disabled={uploading}
                 placeholder="Give your video a title"
-                className="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm text-slate-950 placeholder:text-slate-400 outline-none transition focus:border-rose-600 focus:ring-4 focus:ring-rose-100 disabled:bg-slate-100"
+                className="w-full rounded-lg border border-slate-300 px-3.5 py-2.5 text-sm text-slate-950 outline-none transition focus:border-rose-600 focus:ring-2 focus:ring-rose-100 disabled:bg-slate-100"
               />
 
-              <p className="mt-1.5 text-right text-xs text-slate-400">
+              <p className="mt-1 text-right text-xs text-slate-400">
                 {title.length}/100
               </p>
             </div>
@@ -1043,7 +1111,7 @@ export default function CreatorContentPage() {
             <div>
               <label
                 htmlFor="video-description"
-                className="mb-2 block text-sm font-semibold text-slate-800"
+                className="mb-1.5 block text-sm font-semibold text-slate-800"
               >
                 Description
               </label>
@@ -1053,13 +1121,13 @@ export default function CreatorContentPage() {
                 value={description}
                 onChange={(event) => setDescription(event.target.value)}
                 maxLength={2000}
-                rows={4}
+                rows={3}
                 disabled={uploading}
                 placeholder="Tell your fans what this video is about..."
-                className="w-full resize-y rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm leading-6 text-slate-950 placeholder:text-slate-400 outline-none transition focus:border-rose-600 focus:ring-4 focus:ring-rose-100 disabled:bg-slate-100"
+                className="w-full resize-y rounded-lg border border-slate-300 px-3.5 py-2.5 text-sm leading-5 text-slate-950 outline-none transition focus:border-rose-600 focus:ring-2 focus:ring-rose-100 disabled:bg-slate-100"
               />
 
-              <p className="mt-1.5 text-right text-xs text-slate-400">
+              <p className="mt-1 text-right text-xs text-slate-400">
                 {description.length}/2000
               </p>
             </div>
@@ -1067,26 +1135,26 @@ export default function CreatorContentPage() {
             <div>
               <label
                 htmlFor="video-file"
-                className="mb-2 block text-sm font-semibold text-slate-800"
+                className="mb-1.5 block text-sm font-semibold text-slate-800"
               >
                 Video file <span className="text-rose-600">*</span>
               </label>
 
               <label
                 htmlFor="video-file"
-                className={`flex cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed px-5 py-9 text-center transition ${
+                className={`flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed px-4 py-7 text-center transition ${
                   file
                     ? "border-emerald-300 bg-emerald-50"
                     : "border-slate-300 bg-slate-50 hover:border-rose-400 hover:bg-rose-50/40"
                 } ${uploading ? "pointer-events-none opacity-60" : ""}`}
               >
-                <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-white text-rose-700 shadow-sm">
+                <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-white text-rose-700 shadow-sm">
                   <svg
                     viewBox="0 0 24 24"
                     fill="none"
                     stroke="currentColor"
                     strokeWidth="1.7"
-                    className="h-7 w-7"
+                    className="h-6 w-6"
                     aria-hidden="true"
                   >
                     <path d="M12 16V4m0 0L7 9m5-5 5 5" />
@@ -1094,18 +1162,18 @@ export default function CreatorContentPage() {
                   </svg>
                 </span>
 
-                <span className="mt-4 text-sm font-bold text-slate-800">
+                <span className="mt-3 text-sm font-bold text-slate-800">
                   {file ? "Video selected" : "Choose a video to upload"}
                 </span>
 
                 <span className="mt-1 max-w-full break-all text-xs text-slate-500">
                   {file
                     ? file.name
-                    : "Browse your device or choose a file"}
+                    : "Click here to browse your device"}
                 </span>
 
                 {file && (
-                  <span className="mt-3 rounded-full bg-emerald-100 px-3 py-1 text-xs font-bold text-emerald-800">
+                  <span className="mt-2 rounded-full bg-emerald-100 px-3 py-1 text-xs font-bold text-emerald-800">
                     {videoSize}
                   </span>
                 )}
@@ -1120,14 +1188,14 @@ export default function CreatorContentPage() {
                 className="sr-only"
               />
 
-              <p className="mt-2 text-xs leading-5 text-slate-500">
-                MP4 or WebM. Maximum file size: 200 MB.
+              <p className="mt-1.5 text-xs text-slate-500">
+                MP4 or WebM · Maximum file size: 200 MB.
               </p>
             </div>
           </div>
 
           {uploading && (
-            <div className="mt-6 space-y-4 rounded-xl border border-rose-100 bg-rose-50/70 p-4">
+            <div className="mt-5 space-y-3 rounded-lg border border-rose-100 bg-rose-50/70 p-3">
               <div className="grid grid-cols-3 gap-2">
                 <UploadStep
                   number="1"
@@ -1157,7 +1225,7 @@ export default function CreatorContentPage() {
 
               {uploadStage === "uploading" && (
                 <div>
-                  <div className="mb-2 flex justify-between text-xs font-semibold">
+                  <div className="mb-1.5 flex justify-between text-xs font-semibold">
                     <span className="text-slate-700">
                       Upload progress
                     </span>
@@ -1165,7 +1233,7 @@ export default function CreatorContentPage() {
                   </div>
 
                   <div
-                    className="h-2.5 overflow-hidden rounded-full bg-rose-100"
+                    className="h-2 overflow-hidden rounded-full bg-rose-100"
                     role="progressbar"
                     aria-label="Video upload progress"
                     aria-valuemin={0}
@@ -1180,7 +1248,7 @@ export default function CreatorContentPage() {
                 </div>
               )}
 
-              <p className="text-sm font-medium text-rose-900">
+              <p className="text-xs font-medium text-rose-900">
                 {message}
               </p>
             </div>
@@ -1189,7 +1257,7 @@ export default function CreatorContentPage() {
           {error && (
             <div
               role="alert"
-              className="mt-5 rounded-xl border border-red-200 bg-red-50 p-4 text-sm leading-5 text-red-800"
+              className="mt-4 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800"
             >
               {error}
             </div>
@@ -1198,7 +1266,7 @@ export default function CreatorContentPage() {
           {message && !uploading && (
             <div
               role="status"
-              className="mt-5 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm leading-5 text-emerald-900"
+              className="mt-4 rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-900"
             >
               {message}
             </div>
@@ -1207,7 +1275,7 @@ export default function CreatorContentPage() {
           <button
             type="submit"
             disabled={uploading || Boolean(pendingMediaId)}
-            className="mt-6 flex w-full items-center justify-center gap-2 rounded-xl bg-rose-800 px-5 py-3.5 text-sm font-bold text-white shadow-sm transition hover:bg-rose-900 focus:outline-none focus:ring-4 focus:ring-rose-200 disabled:cursor-not-allowed disabled:opacity-60"
+            className="mt-5 flex w-full items-center justify-center rounded-lg bg-rose-800 px-5 py-3 text-sm font-bold text-white transition hover:bg-rose-900 disabled:cursor-not-allowed disabled:opacity-60"
           >
             {uploading ? "Please wait..." : "Upload video"}
           </button>
@@ -1216,25 +1284,25 @@ export default function CreatorContentPage() {
             <button
               type="button"
               onClick={handleVerifyAgain}
-              className="mt-3 w-full rounded-xl border border-slate-300 bg-white px-5 py-3 text-sm font-semibold text-slate-700 transition hover:bg-slate-50"
+              className="mt-2 w-full rounded-lg border border-slate-300 bg-white px-5 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50"
             >
               Verify uploaded video
             </button>
           )}
         </form>
 
-        {/* Upload information */}
-        <aside className="space-y-4">
-          <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-            <h3 className="text-base font-bold text-slate-950">
+        {/* Upload guidance */}
+        <aside className="space-y-3">
+          <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+            <h3 className="text-sm font-bold text-slate-950">
               Your publishing journey
             </h3>
 
             <p className="mt-1 text-xs leading-5 text-slate-500">
-              Every upload follows these steps before reaching your fans.
+              Four simple steps before your video reaches fans.
             </p>
 
-            <div className="mt-5 space-y-5">
+            <div className="mt-4 space-y-3">
               {[
                 {
                   number: "01",
@@ -1244,7 +1312,7 @@ export default function CreatorContentPage() {
                 {
                   number: "02",
                   title: "Processing",
-                  detail: "We optimize your video for playback.",
+                  detail: "Prepare your video for playback.",
                 },
                 {
                   number: "03",
@@ -1254,25 +1322,19 @@ export default function CreatorContentPage() {
                 {
                   number: "04",
                   title: "Publish",
-                  detail: "You decide when approved content goes live.",
+                  detail: "Choose when approved content goes live.",
                 },
-              ].map((step, index) => (
-                <div key={step.number} className="flex gap-3">
-                  <div className="flex flex-col items-center">
-                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-rose-50 text-xs font-extrabold text-rose-800">
-                      {step.number}
-                    </span>
+              ].map((step) => (
+                <div key={step.number} className="flex items-start gap-3">
+                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-rose-50 text-xs font-extrabold text-rose-800">
+                    {step.number}
+                  </span>
 
-                    {index !== 3 && (
-                      <span className="mt-2 h-5 w-px bg-slate-200" />
-                    )}
-                  </div>
-
-                  <div className="pt-0.5">
-                    <p className="text-sm font-bold text-slate-800">
+                  <div>
+                    <p className="text-xs font-bold text-slate-800">
                       {step.title}
                     </p>
-                    <p className="mt-1 text-xs leading-5 text-slate-500">
+                    <p className="mt-0.5 text-xs leading-5 text-slate-500">
                       {step.detail}
                     </p>
                   </div>
@@ -1281,9 +1343,9 @@ export default function CreatorContentPage() {
             </div>
           </div>
 
-          <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-5">
+          <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-4">
             <div className="flex items-center gap-2">
-              <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-100 text-emerald-800">
+              <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-emerald-100 text-emerald-800">
                 ✓
               </span>
 
@@ -1292,29 +1354,47 @@ export default function CreatorContentPage() {
               </h3>
             </div>
 
-            <p className="mt-3 text-sm leading-6 text-emerald-900">
-              Your original and processed videos remain in private storage.
-              Fans cannot access them before the required publication and
-              access checks are satisfied.
+            <p className="mt-2 text-xs leading-5 text-emerald-900">
+              Your videos remain in private storage. Fans cannot access
+              them until the required moderation, publication and access
+              checks are satisfied.
             </p>
+          </div>
+
+          <div className="rounded-xl border border-rose-100 bg-white p-4">
+            <h3 className="text-sm font-bold text-slate-900">
+              Earn from your content
+            </h3>
+
+            <p className="mt-1 text-xs leading-5 text-slate-500">
+              Choose free access, subscription access or a one-time price
+              for each video in your library.
+            </p>
+
+            <a
+              href="#video-library"
+              className="mt-3 inline-flex text-xs font-bold text-rose-800 hover:text-rose-950"
+            >
+              Manage video pricing →
+            </a>
           </div>
         </aside>
       </section>
 
       {/* Video library */}
-      <section className="space-y-5">
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+      <section id="video-library" className="scroll-mt-6 space-y-4">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
           <div>
-            <p className="text-xs font-bold uppercase tracking-[0.16em] text-rose-700">
+            <p className="text-xs font-bold uppercase tracking-[0.14em] text-rose-700">
               Manage your content
             </p>
 
-            <h2 className="mt-2 text-2xl font-extrabold tracking-tight text-slate-950">
+            <h2 className="mt-1 text-xl font-extrabold text-slate-950">
               Your video library
             </h2>
 
             <p className="mt-1 text-sm text-slate-500">
-              Manage your uploads, moderation and publication status.
+              Manage uploads, access settings and publication.
             </p>
           </div>
 
@@ -1322,7 +1402,7 @@ export default function CreatorContentPage() {
             type="button"
             onClick={() => refreshLibrary(true)}
             disabled={libraryLoading}
-            className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 shadow-sm transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+            className="inline-flex items-center justify-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
           >
             <svg
               viewBox="0 0 24 24"
@@ -1341,8 +1421,8 @@ export default function CreatorContentPage() {
         </div>
 
         {processingCount > 0 && (
-          <div className="flex flex-col gap-1 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
-            <p className="text-sm font-semibold text-amber-900">
+          <div className="flex flex-col gap-1 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+            <p className="text-xs font-semibold text-amber-900">
               {processingCount} video
               {processingCount === 1 ? "" : "s"} still processing
             </p>
@@ -1356,7 +1436,7 @@ export default function CreatorContentPage() {
         {actionError && (
           <div
             role="alert"
-            className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800"
+            className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800"
           >
             {actionError}
           </div>
@@ -1365,7 +1445,7 @@ export default function CreatorContentPage() {
         {actionMessage && (
           <div
             role="status"
-            className="rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-900"
+            className="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-900"
           >
             {actionMessage}
           </div>
@@ -1374,17 +1454,17 @@ export default function CreatorContentPage() {
         {libraryError && (
           <div
             role="alert"
-            className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800"
+            className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800"
           >
             {libraryError}
           </div>
         )}
 
         {libraryLoading && mediaItems.length === 0 && (
-          <div className="rounded-2xl border border-slate-200 bg-white p-10 text-center">
-            <div className="mx-auto h-8 w-8 animate-spin rounded-full border-2 border-slate-200 border-t-rose-700" />
+          <div className="rounded-xl border border-slate-200 bg-white p-8 text-center">
+            <div className="mx-auto h-7 w-7 animate-spin rounded-full border-2 border-slate-200 border-t-rose-700" />
 
-            <p className="mt-4 text-sm font-medium text-slate-600">
+            <p className="mt-3 text-sm font-medium text-slate-600">
               Loading your video library...
             </p>
           </div>
@@ -1395,13 +1475,14 @@ export default function CreatorContentPage() {
           !libraryError && <EmptyLibrary />}
 
         {mediaItems.length > 0 && (
-          <div className="space-y-4">
+          <div className="space-y-3">
             {mediaItems.map((media) => (
               <CreatorMediaCard
                 key={media.id}
                 media={media}
                 onPublish={handlePublish}
                 onUnpublish={handleUnpublish}
+                onUpdateAccess={handleUpdateAccess}
                 actionLoading={actionMediaId === media.id}
               />
             ))}
